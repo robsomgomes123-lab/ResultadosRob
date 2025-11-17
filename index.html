@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>ResultadosRob — Design estilo SofaScore (Clone)</title>
+  <style>
+    :root{
+      --bg:#0b0b0d;--card:#0f1113;--muted:#9aa4b2;--accent:#00b0ff;--glass:rgba(255,255,255,0.03);
+      --success:#2dd4bf;--danger:#ff5252
+    }
+    *{box-sizing:border-box}
+    body{margin:0;font-family:Inter,Segoe UI,system-ui,Roboto,Arial;background:var(--bg);color:#e6eef6}
+    .app{max-width:1100px;margin:0 auto;padding:18px}
+    header{display:flex;align-items:center;gap:14px}
+    .logo{display:flex;align-items:center;gap:10px}
+    .logo .dot{width:34px;height:34px;border-radius:10px;background:linear-gradient(135deg,var(--accent),#6ef);box-shadow:0 6px 18px rgba(0,176,255,0.12)}
+    .title{font-weight:700;font-size:18px}
+    .search{margin-left:auto}
+
+    /* layout */
+    .main{display:grid;grid-template-columns:340px 1fr;gap:20px;margin-top:18px}
+
+    /* left column (competitions + filters) */
+    .sidebar{background:var(--card);padding:12px;border-radius:12px;border:1px solid rgba(255,255,255,0.03)}
+    .competition{display:flex;align-items:center;gap:10px;padding:8px;border-radius:8px;cursor:pointer}
+    .competition:hover{background:var(--glass)}
+    .competition .flag{width:34px;height:22px;background:#222;border-radius:4px}
+
+    /* matches list */
+    .matches{display:flex;flex-direction:column;gap:12px}
+    .match{background:linear-gradient(180deg,rgba(255,255,255,0.02),transparent);padding:12px;border-radius:12px;border:1px solid rgba(255,255,255,0.03);display:flex;align-items:center;justify-content:space-between}
+    .teams{display:flex;gap:12px;align-items:center}
+    .team{display:flex;flex-direction:column;align-items:center;width:120px}
+    .team .name{font-size:15px;font-weight:600}
+    .score{font-weight:700;font-size:20px}
+    .status{font-size:12px;color:var(--muted)}
+
+    /* right column (detail) */
+    .detail{background:var(--card);padding:16px;border-radius:12px;border:1px solid rgba(255,255,255,0.03)}
+    .detail .header{display:flex;align-items:center;justify-content:space-between}
+    .timeline{margin-top:16px;border-top:1px dashed rgba(255,255,255,0.03);padding-top:12px}
+    .event{display:flex;align-items:center;gap:12px;padding:8px 0}
+    .event .bullet{width:10px;height:10px;border-radius:50%;background:var(--accent)}
+
+    /* bottom nav (mobile) */
+    .bottom-nav{display:none}
+
+    /* utilities */
+    .muted{color:var(--muted)}
+    .pill{background:rgba(255,255,255,0.03);padding:6px 10px;border-radius:999px}
+    .btn{background:var(--accent);color:#001;border:none;padding:8px 12px;border-radius:8px;font-weight:700;cursor:pointer}
+
+    /* responsive */
+    @media(max-width:900px){
+      .main{grid-template-columns:1fr;}
+      .sidebar{order:2}
+      .detail{order:1;margin-bottom:12px}
+      .bottom-nav{display:flex;position:fixed;bottom:12px;left:50%;transform:translateX(-50%);gap:12px;background:var(--card);padding:8px;border-radius:999px;border:1px solid rgba(255,255,255,0.04)}
+    }
+
+    /* subtle animations */
+    .match{transition:transform .12s linear, box-shadow .12s}
+    .match:hover{transform:translateY(-4px);box-shadow:0 14px 30px rgba(0,0,0,0.35)}
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div class="logo"><div class="dot"></div><div class="title">ResultadosRob</div></div>
+      <div class="search">
+        <input placeholder="Pesquisar times, campeonatos..." style="padding:8px 12px;border-radius:10px;border:none;background:rgba(255,255,255,0.02);color:inherit;width:260px" />
+      </div>
+    </header>
+
+    <div class="main">
+      <aside class="sidebar">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+          <div class="muted">Competições</div>
+          <div class="pill">Todas</div>
+        </div>
+        <div id="competitions"></div>
+        <hr style="opacity:0.05;margin:12px 0" />
+        <div class="muted">Ao vivo agora</div>
+        <div id="matches" style="margin-top:10px" class="matches"></div>
+      </aside>
+
+      <section class="detail">
+        <div class="header">
+          <div>
+            <div class="muted">Partida</div>
+            <div id="detail-title" style="font-weight:800;font-size:20px">Selecione uma partida</div>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center">
+            <div class="muted">Tempo</div>
+            <div class="pill" id="detail-minute">--</div>
+          </div>
+        </div>
+
+        <div id="detail-body" style="margin-top:14px">
+          <p class="muted">Detalhes da partida aparecerão aqui, estatísticas, escalações e timeline em tempo real.</p>
+        </div>
+
+        <div class="timeline" id="timeline"></div>
+      </section>
+    </div>
+
+    <div class="bottom-nav" aria-hidden="true">
+      <div class="pill">Home</div>
+      <div class="pill">Ao vivo</div>
+      <div class="pill">Favoritos</div>
+      <div class="pill">Perfil</div>
+    </div>
+  </div>
+
+  <script>
+    // Mock data
+    const competitions = [
+      {id:'c1',name:'Brasileirão Série A'},
+      {id:'c2',name:'UEFA Champions League'},
+      {id:'c3',name:'Premier League'}
+    ];
+    const matches = [
+      {id:'m1',competition:'c1',home:'Flamengo',away:'Palmeiras',scoreHome:2,scoreAway:1,status:'live',minute:78,events:[{m:76,t:'Gol',team:'Flamengo',player:'R. Silva'},{m:54,t:'Amarelo',team:'Palmeiras',player:'J. Oliveira'}]},
+      {id:'m2',competition:'c2',home:'Real Madrid',away:'Manchester City',scoreHome:1,scoreAway:1,status:'live',minute:62,events:[{m:60,t:'Gol',team:'City',player:'K. De Bruyne'}]},
+      {id:'m3',competition:'c3',home:'Liverpool',away:'Arsenal',scoreHome:0,scoreAway:0,status:'scheduled',minute:0,events:[]}
+    ];
+
+    const compEl = document.getElementById('competitions');
+    competitions.forEach(c=>{
+      const div = document.createElement('div');
+      div.className='competition';
+      div.innerHTML = `<div class="flag"></div><div>${c.name}</div>`;
+      compEl.appendChild(div);
+    });
+
+    const matchesEl = document.getElementById('matches');
+    function renderMatches(){
+      matchesEl.innerHTML='';
+      matches.forEach(m=>{
+        const el = document.createElement('div');
+        el.className='match';
+        el.innerHTML = `
+          <div style="display:flex;align-items:center;gap:12px">
+            <div style="width:8px;height:40px;background:linear-gradient(180deg,var(--accent),#6ef);border-radius:6px"></div>
+            <div>
+              <div style="font-size:13px;color:var(--muted)">${getCompetitionName(m.competition)}</div>
+              <div style="display:flex;gap:12px;align-items:center">
+                <div class="team"><div class="name">${m.home}</div></div>
+                <div class="score">${m.scoreHome} - ${m.scoreAway}</div>
+                <div class="team"><div class="name">${m.away}</div></div>
+              </div>
+            </div>
+          </div>
+          <div style="text-align:right"> <div class="status">${m.status==='live'? m.minute+"'": m.status}</div></div>
+        `;
+        el.addEventListener('click', ()=> selectMatch(m.id));
+        matchesEl.appendChild(el);
+      })
+    }
+    function getCompetitionName(id){ return competitions.find(c=>c.id===id)?.name || '' }
+
+    function selectMatch(id){
+      const m = matches.find(x=>x.id===id);
+      if(!m) return;
+      document.getElementById('detail-title').textContent = `${m.home} ${m.scoreHome} - ${m.scoreAway} ${m.away}`;
+      document.getElementById('detail-minute').textContent = m.status==='live'? m.minute+"'": m.status;
+      const body = document.getElementById('detail-body');
+      body.innerHTML = `<div style="display:flex;gap:20px;align-items:center"><div style="flex:1"><h3 style=\"margin:0\">${m.home} vs ${m.away}</h3><p class=\"muted\">${getCompetitionName(m.competition)}</p></div><div><button class=\"btn\">Seguir</button></div></div>`;
+
+      // timeline
+      const timeline = document.getElementById('timeline');
+      timeline.innerHTML = '';
+      m.events.forEach(ev=>{
+        const evEl = document.createElement('div');
+        evEl.className='event';
+        evEl.innerHTML = `<div class=\"bullet\"></div><div><div style=\"font-weight:700\">${ev.t} — ${ev.player}</div><div class=\"muted\">${ev.team} • ${ev.m}'</div></div>`;
+        timeline.appendChild(evEl);
+      });
+    }
+
+    renderMatches();
+
+    // Mock live updates (simulate WebSocket)
+    setInterval(()=>{
+      const live = matches.find(m=>m.status==='live');
+      if(live){
+        if(Math.random()<0.12){ live.scoreHome += 1; live.events.unshift({m:live.minute+1,t:'Gol',team:live.home,player:'Jogador X'}); }
+        live.minute += 1;
+        renderMatches();
+        const detailTitle = document.getElementById('detail-title').textContent;
+        if(detailTitle.includes(live.home) || detailTitle.includes(live.away)) selectMatch(live.id);
+      }
+    },5000);
+  </script>
+</body>
+</html>
